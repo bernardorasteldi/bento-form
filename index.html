@@ -22,8 +22,8 @@
     color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
   .field > textarea { padding: 16px; resize: vertical; }
   input[type="date"], input[type="time"] {
-    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; line-height: 54px; text-align: left; }
-  input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; margin: 0; line-height: 54px; }
   .field > input:focus, .field > select:focus, .field > textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
   .row > * { min-width: 0; }
@@ -41,8 +41,8 @@
   ::placeholder { color: var(--hint); opacity: .7; }
   /* O iPhone não mostra placeholder em data/hora: o texto vem por cima enquanto o campo está vazio. */
   .box { display: block; position: relative; }
-  .box input { display: block; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px; font: 16px system-ui, sans-serif;
-    color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
+  .box input { display: block; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px; font: 16px/54px system-ui, sans-serif;
+    height: 56px; color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
   .box input:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .box.empty input, .box.empty input::-webkit-datetime-edit { color: transparent; }
   .box.empty::after { content: attr(data-placeholder); position: absolute; left: 17px; top: 50%; transform: translateY(-50%);
@@ -96,6 +96,16 @@
   $("date").value = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   mark();
   $("all_day").addEventListener("change", () => { $("times").hidden = $("all_day").checked; });
+  // O seletor do iPhone abre na hora atual: o fim acompanha o início (1 h depois) se ficar antes ou igual.
+  const later = (time) => {
+    const [hour, minute] = time.split(":");
+    return Number(hour) < 23 ? `${String(Number(hour) + 1).padStart(2, "0")}:${minute}` : "";
+  };
+  $("start").addEventListener("blur", () => {
+    const start = $("start").value;
+    if (start && (!$("end").value || $("end").value <= start)) $("end").value = later(start);
+    mark();
+  });
   $("repeat").addEventListener("change", () => {
     $("weekdays").hidden = $("repeat").value !== "weekly";
     $("ends").hidden = !$("repeat").value;
@@ -117,7 +127,7 @@
     };
     if (!allDay) {
       data.start = $("start").value;
-      if ($("end").value) data.end = $("end").value;
+      if ($("end").value && $("end").value !== data.start) data.end = $("end").value;
     }
     if (repeat === "weekly") data.weekdays = [...$("weekdays").querySelectorAll("input:checked")].map((i) => i.value);
     if (repeat) {
