@@ -3,29 +3,133 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Teste do formulário</title>
+<title>Novo evento</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #1c1b1f);
-    --hint: var(--tg-theme-hint-color, #6b6b70); --accent: var(--tg-theme-button-color, #2481cc); }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 16px system-ui, sans-serif; }
-  label { display: block; margin-bottom: 16px; font-size: 12px; color: var(--hint); }
-  input { display: block; box-sizing: border-box; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px;
-    font-size: 16px; color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
-  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  :root {
+    --bg: var(--tg-theme-bg-color, #fff);
+    --fg: var(--tg-theme-text-color, #1c1b1f);
+    --hint: var(--tg-theme-hint-color, #6b6b70);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --on-accent: var(--tg-theme-button-text-color, #fff);
+    --error: var(--tg-theme-destructive-text-color, #b3261e);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px 16px 32px; background: var(--bg); color: var(--fg); font: 16px system-ui, sans-serif; }
+  .field { display: block; margin-bottom: 16px; font-size: 12px; color: var(--hint); }
+  .field > input, .field > select, .field > textarea {
+    display: block; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px; font: 16px system-ui, sans-serif;
+    color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
+  .field > textarea { padding: 16px; resize: vertical; }
+  input[type="date"], input[type="time"] {
+    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; line-height: 54px; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+  .field > input:focus, .field > select:focus, .field > textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+  .row > * { min-width: 0; }
+  .switch { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin-bottom: 8px; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chips label { cursor: pointer; }
+  .chips input { position: absolute; opacity: 0; }
+  .chips span { display: inline-block; padding: 8px 14px; border: 1px solid var(--hint); border-radius: 8px; font-size: 14px; }
+  .chips input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  summary { min-height: 48px; line-height: 48px; color: var(--accent); cursor: pointer; }
+  #error { color: var(--error); min-height: 20px; }
+  body { overflow-x: hidden; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<label>Título<input id="title" maxlength="200" autocomplete="off"></label>
-<label>Data<input id="date" type="date"></label>
-<label>Início<input id="start" type="time"></label>
+<label class="field">Título<input id="title" maxlength="200" autocomplete="off"></label>
+<label class="field">Data<input id="date" type="date"></label>
+<label class="switch">Dia inteiro<input id="all_day" type="checkbox"></label>
+<div class="row" id="times">
+  <label class="field">Início<input id="start" type="time"></label>
+  <label class="field">Fim (opcional)<input id="end" type="time"></label>
+</div>
+<label class="field">Local<input id="location" maxlength="200" autocomplete="off"></label>
+<label class="field">Descrição<textarea id="description" rows="3" maxlength="1000"></textarea></label>
+<details>
+  <summary>Mais opções</summary>
+  <label class="field">Repetir
+    <select id="repeat">
+      <option value="">Não repete</option>
+      <option value="daily">Todo dia</option>
+      <option value="weekly">Toda semana</option>
+      <option value="monthly">Todo mês</option>
+      <option value="yearly">Todo ano</option>
+    </select>
+  </label>
+  <div class="chips" id="weekdays" hidden></div>
+  <div class="row" id="ends" hidden>
+    <label class="field">Até<input id="until" type="date"></label>
+    <label class="field">ou nº de vezes<input id="count" type="number" min="1" max="730" inputmode="numeric"></label>
+  </div>
+  <label class="switch">Marcar como livre<input id="free" type="checkbox"></label>
+  <label class="switch">Criar link do Meet<input id="meet" type="checkbox"></label>
+  <label class="field">Convidados (e-mails separados por vírgula)<input id="guests" type="email" multiple maxlength="1500" autocapitalize="off"></label>
+</details>
+<p id="error" role="alert"></p>
 <script>
   const tg = window.Telegram.WebApp;
+  const $ = (id) => document.getElementById(id);
+  const DAYS = [["mon", "seg"], ["tue", "ter"], ["wed", "qua"], ["thu", "qui"], ["fri", "sex"], ["sat", "sáb"], ["sun", "dom"]];
+  for (const [value, label] of DAYS) {
+    $("weekdays").insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${value}"><span>${label}</span></label>`);
+  }
+  const now = new Date();
+  $("date").value = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("all_day").addEventListener("change", () => { $("times").hidden = $("all_day").checked; });
+  $("repeat").addEventListener("change", () => {
+    $("weekdays").hidden = $("repeat").value !== "weekly";
+    $("ends").hidden = !$("repeat").value;
+  });
+
+  function collect() {
+    const allDay = $("all_day").checked;
+    const repeat = $("repeat").value;
+    const data = {
+      title: $("title").value.trim(),
+      date: $("date").value,
+      all_day: allDay,
+      location: $("location").value.trim(),
+      description: $("description").value.trim(),
+      repeat,
+      free: $("free").checked,
+      meet: $("meet").checked,
+      guests: $("guests").value.trim(),
+    };
+    if (!allDay) {
+      data.start = $("start").value;
+      if ($("end").value) data.end = $("end").value;
+    }
+    if (repeat === "weekly") data.weekdays = [...$("weekdays").querySelectorAll("input:checked")].map((i) => i.value);
+    if (repeat) {
+      data.until = $("until").value;
+      data.count = Number($("count").value) || 0;
+    }
+    return data;
+  }
+
+  function problem(data) {
+    if (!data.title) return "Informe o título.";
+    if (!data.date) return "Informe a data.";
+    if (!data.all_day && !data.start) return "Informe o início ou marque dia inteiro.";
+    if (data.end && data.end <= data.start) return "O fim precisa ser depois do início.";
+    if (data.until && data.count) return "Preencha a data final ou o número de vezes, não os dois.";
+    if (new TextEncoder().encode(JSON.stringify(data)).length > 4096) return "Texto grande demais; encurte a descrição ou os convidados.";
+    return "";
+  }
+
   tg.ready();
   tg.expand();
   tg.MainButton.setText("Criar").show().onClick(() => {
-    const data = Object.fromEntries(["title", "date", "start"].map((id) => [id, document.getElementById(id).value]));
-    tg.sendData(JSON.stringify(data));
+    const data = collect();
+    const error = problem(data);
+    $("error").textContent = error;
+    if (error) $("error").scrollIntoView({ block: "center" });
+    else tg.sendData(JSON.stringify(data));
   });
 </script>
 </body>
