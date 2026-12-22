@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Novo evento</title>
+<title>Criar evento</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -37,19 +37,30 @@
   summary { min-height: 48px; line-height: 48px; color: var(--accent); cursor: pointer; }
   #error { color: var(--error); min-height: 20px; }
   body { overflow-x: hidden; }
+  h1 { margin: 0 0 20px; font-size: 22px; font-weight: 500; }
+  ::placeholder { color: var(--hint); opacity: .7; }
+  /* O iPhone não mostra placeholder em data/hora: o texto vem por cima enquanto o campo está vazio. */
+  .box { display: block; position: relative; }
+  .box input { display: block; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px; font: 16px system-ui, sans-serif;
+    color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
+  .box input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .box.empty input, .box.empty input::-webkit-datetime-edit { color: transparent; }
+  .box.empty::after { content: attr(data-placeholder); position: absolute; left: 17px; top: 50%; transform: translateY(-50%);
+    font-size: 16px; color: var(--hint); opacity: .7; pointer-events: none; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<label class="field">Título<input id="title" maxlength="200" autocomplete="off"></label>
-<label class="field">Data<input id="date" type="date"></label>
+<h1>Criar evento</h1>
+<label class="field">Título<input id="title" maxlength="200" autocomplete="off" placeholder="Ex.: Dentista"></label>
+<label class="field">Data<span class="box" data-placeholder="Escolher data"><input id="date" type="date"></span></label>
 <label class="switch">Dia inteiro<input id="all_day" type="checkbox"></label>
 <div class="row" id="times">
-  <label class="field">Início<input id="start" type="time"></label>
-  <label class="field">Fim (opcional)<input id="end" type="time"></label>
+  <label class="field">Início<span class="box" data-placeholder="Escolher"><input id="start" type="time"></span></label>
+  <label class="field">Fim (opcional)<span class="box" data-placeholder="Escolher"><input id="end" type="time"></span></label>
 </div>
-<label class="field">Local<input id="location" maxlength="200" autocomplete="off"></label>
-<label class="field">Descrição<textarea id="description" rows="3" maxlength="1000"></textarea></label>
+<label class="field">Local<input id="location" maxlength="200" autocomplete="off" placeholder="Ex.: Rua das Flores, 100"></label>
+<label class="field">Descrição<textarea id="description" rows="3" maxlength="1000" placeholder="Detalhes do evento"></textarea></label>
 <details>
   <summary>Mais opções</summary>
   <label class="field">Repetir
@@ -63,12 +74,12 @@
   </label>
   <div class="chips" id="weekdays" hidden></div>
   <div class="row" id="ends" hidden>
-    <label class="field">Até<input id="until" type="date"></label>
-    <label class="field">ou nº de vezes<input id="count" type="number" min="1" max="730" inputmode="numeric"></label>
+    <label class="field">Até<span class="box" data-placeholder="Escolher data"><input id="until" type="date"></span></label>
+    <label class="field">ou nº de vezes<input id="count" type="number" min="1" max="730" inputmode="numeric" placeholder="Ex.: 10"></label>
   </div>
   <label class="switch">Marcar como livre<input id="free" type="checkbox"></label>
   <label class="switch">Criar link do Meet<input id="meet" type="checkbox"></label>
-  <label class="field">Convidados (e-mails separados por vírgula)<input id="guests" type="email" multiple maxlength="1500" autocapitalize="off"></label>
+  <label class="field">Convidados (e-mails separados por vírgula)<input id="guests" type="email" multiple maxlength="1500" autocapitalize="off" placeholder="ana@exemplo.com, bia@exemplo.com"></label>
 </details>
 <p id="error" role="alert"></p>
 <script>
@@ -78,8 +89,12 @@
   for (const [value, label] of DAYS) {
     $("weekdays").insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${value}"><span>${label}</span></label>`);
   }
+  const boxes = [...document.querySelectorAll(".box")];
+  const mark = () => boxes.forEach((b) => b.classList.toggle("empty", !b.firstElementChild.value));
+  for (const event of ["input", "change", "focusout"]) document.addEventListener(event, mark);
   const now = new Date();
   $("date").value = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  mark();
   $("all_day").addEventListener("change", () => { $("times").hidden = $("all_day").checked; });
   $("repeat").addEventListener("change", () => {
     $("weekdays").hidden = $("repeat").value !== "weekly";
