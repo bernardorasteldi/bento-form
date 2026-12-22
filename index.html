@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste do formulário</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #1c1b1f);
+    --hint: var(--tg-theme-hint-color, #6b6b70); --accent: var(--tg-theme-button-color, #2481cc); }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 16px system-ui, sans-serif; }
+  label { display: block; margin-bottom: 16px; font-size: 12px; color: var(--hint); }
+  input { display: block; box-sizing: border-box; width: 100%; min-height: 56px; margin-top: 4px; padding: 0 16px;
+    font-size: 16px; color: var(--fg); background: transparent; border: 1px solid var(--hint); border-radius: 4px; }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+</style>
+</head>
+<body>
+<label>Título<input id="title" maxlength="200" autocomplete="off"></label>
+<label>Data<input id="date" type="date"></label>
+<label>Início<input id="start" type="time"></label>
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+  tg.MainButton.setText("Criar").show().onClick(() => {
+    const data = Object.fromEntries(["title", "date", "start"].map((id) => [id, document.getElementById(id).value]));
+    tg.sendData(JSON.stringify(data));
+  });
+</script>
+</body>
+</html>
